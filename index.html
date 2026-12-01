@@ -974,7 +974,7 @@
         <!-- Прямой слот для реальной фотографии Александры Папуловой -->
         <div class="photo-slot" id="author-photo-slot" style="padding: 0; background: #1c221e; position: relative; height: 430px; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--border-ink); border-radius: 8px;">
           <!-- Реальная фотография Александры Папуловой -->
-          <img id="author-main-img" src="photo.jpg.png" onerror="if(this.src.indexOf('photo.png')===-1&&this.src.indexOf('photo.jpg.png')!==-1){this.src='photo.png';}else if(this.src.indexOf('photo.jpg')===-1){this.src='photo.jpg';}" alt="Александра Папулова — практикующий переводчик и преподаватель китайского языка" class="author-photo-img" style="display: block; width: 100%; height: 100%; object-fit: contain; background: #1c221e; z-index: 2;">
+          <img id="author-main-img" src="photo.jpg" alt="Александра Папулова — практикующий переводчик и преподаватель китайского языка" class="author-photo-img" style="display: block; width: 100%; height: 100%; object-fit: contain; background: #1c221e; z-index: 2;">
         </div>
 
         <div class="author-hero-credentials">
@@ -1531,15 +1531,10 @@
         '🎓 *Уровень китайского:* ' + (level || '-') + '\n' +
         '📝 *О себе / Задачи:* ' + (about || '-');
 
-      // 3. Отправка 1: Telegram Bot API
-      var tgPromise = fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: tgMessage,
-          parse_mode: 'Markdown'
-        })
+      // 3. Отправка 1: Telegram Bot API (с поддержкой URL-encoded формата без CORS-блокировок)
+      var tgPromise = fetch('https://api.telegram.org/bot' + botToken + '/sendMessage?chat_id=' + encodeURIComponent(chatId) + '&text=' + encodeURIComponent(tgMessage) + '&parse_mode=Markdown', {
+        method: 'GET',
+        mode: 'no-cors'
       }).catch(function(err) {
         return { ok: false, error: err };
       });
@@ -1637,19 +1632,26 @@
 
     // Автоматическая проверка путей при запуске из папки
     function initMediaHandlers() {
-      // Фото автора
+      // Фото автора с умным перебором регистра и путей для GitHub Pages (Linux чувствителен к регистру!)
       var authorImg = document.getElementById('author-main-img');
       if (authorImg) {
-        var aVariants = ['photo.png', 'photo.PNG', 'photo.jpg', 'photo.jpeg', 'alexandra.png', 'alexandra.jpg'];
+        var aVariants = [
+          'photo.jpg', 'photo.JPG', 'photo.jpeg', 'photo.JPEG',
+          'photo.png', 'photo.PNG', 'photo.jpg.png',
+          './photo.jpg', './photo.png',
+          'images/photo.jpg', 'img/photo.jpg'
+        ];
         var aIdx = 0;
         authorImg.onerror = function() {
-          aIdx++;
           if (aIdx < aVariants.length) {
-            this.src = aVariants[aIdx];
-          } else {
-            var fb = document.getElementById('photo-fallback-notice');
-            if (fb) fb.style.display = 'flex';
+            var nextSrc = aVariants[aIdx++];
+            if (this.getAttribute('src') !== nextSrc) {
+              this.src = nextSrc;
+              return;
+            }
           }
+          var fb = document.getElementById('photo-fallback-notice');
+          if (fb) fb.style.display = 'flex';
         };
       }
 
